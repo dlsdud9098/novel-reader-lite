@@ -28,7 +28,7 @@ if [ "${NO_LOCAL_RES:-0}" != "1" ] && [ -f local-res/mipmap-xxxhdpi/ic_launcher.
   RES_ARGS=(-R build/res.zip --auto-add-overlay)
 fi
 "$BT/aapt2" link -o build/unsigned.apk -I "$JAR" --manifest "$MANIFEST" -A assets ${RES_ARGS[@]+"${RES_ARGS[@]}"} $DEBUG_FLAG \
-  --min-sdk-version 30 --target-sdk-version 34 --version-code 1 --version-name 0.1.0
+  --min-sdk-version 30 --target-sdk-version 34 --version-code 2 --version-name 0.2.0
 (cd build/dex && zip -q -j ../unsigned.apk classes.dex)
 "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
 # 서명 키가 없으면 새로 만든다. 키가 바뀌면 이미 설치된 앱 위에 덮어 설치할 수 없다(삭제 후 재설치).
