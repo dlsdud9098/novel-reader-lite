@@ -18,7 +18,16 @@ DEBUG_FLAG=""
 rm -rf build && mkdir -p build/classes build/dex
 javac -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath "$JAR" -d build/classes $(find src -name '*.java')
 "$BT/d8" --release --min-api 30 --lib "$JAR" --output build/dex $(find build/classes -name '*.class')
-"$BT/aapt2" link -o build/unsigned.apk -I "$JAR" --manifest AndroidManifest.xml -A assets $DEBUG_FLAG \
+# local-res/ (저장소에 없음)가 있으면 그 아이콘을 쓴다. 없으면 안드로이드 기본 아이콘.
+MANIFEST=AndroidManifest.xml
+RES_ARGS=()
+if [ -f local-res/mipmap-xxxhdpi/ic_launcher.png ]; then
+  "$BT/aapt2" compile --dir local-res -o build/res.zip
+  sed 's#@android:drawable/sym_def_app_icon#@mipmap/ic_launcher#' AndroidManifest.xml > build/AndroidManifest.xml
+  MANIFEST=build/AndroidManifest.xml
+  RES_ARGS=(-R build/res.zip --auto-add-overlay)
+fi
+"$BT/aapt2" link -o build/unsigned.apk -I "$JAR" --manifest "$MANIFEST" -A assets "${RES_ARGS[@]}" $DEBUG_FLAG \
   --min-sdk-version 30 --target-sdk-version 34 --version-code 1 --version-name 0.1.0
 (cd build/dex && zip -q -j ../unsigned.apk classes.dex)
 "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk

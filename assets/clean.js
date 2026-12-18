@@ -18,6 +18,8 @@
     ',footer,img[src*="/img/new/icon/"][src$=".gif"]',
     // 랭킹의 자유 탭, 검색의 소설/웹툰 전환·추천 작품, 선물 아이콘(어느 머리말이든)
     ',a[href*="/top100/freestory"],.change-btn,.rand-lists,.sbm-icon-menu:has(img[src*="gift"])',
+    // 뷰어: 떠 있는 노벨챗 말풍선 배너, 아래쪽 배너, 노벨챗 플링 보너스
+    ',.viewer-floating-banner,.bottom_banner_wrapper,.novelchat_ticket',
     // 소설 상세: 채팅 추천 버튼, 작가티콘
     ',.btn-chat-recommend,#writer_emoticon',
     ',#plus-top-banner,#plus-bottom-banner,#bottom-swiper-banner,.novellist-swiper-banner,.swiper-banner-wrap',

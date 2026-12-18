@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
         s.setGeolocationEnabled(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        s.setTextZoom(100); // 원래 앱처럼 휴대폰 글꼴 크기 설정과 무관하게(뷰어에 글자 크기 설정이 따로 있음)
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -91,8 +92,146 @@ public class MainActivity extends Activity {
             Log.e(TAG, "clean.js 읽기 실패", e);
         }
         web.setWebViewClient(new Client());
-        if (saved != null) web.restoreState(saved);
-        else web.loadUrl(HOME);
+        web.setWebChromeClient(new Chrome());
+        web.setDownloadListener(new Downloads());
+        applyDarkBackground();
+        String link = linkFrom(getIntent());
+        if (saved != null) {
+            web.restoreState(saved);
+        } else if (link != null) {
+            web.loadUrl(link);          // 다른 앱에서 누른 노벨피아 링크
+        } else {
+            web.loadUrl(HOME);
+            askResume();
+        }
+    }
+
+    /** 마지막으로 본 회차(뷰어 주소)를 기억해 두고, 앱을 다시 켜면 이어 볼지 묻는다. */
+    static final String PREFS = "reader";
+    static final String KEY_LAST = "last_viewer_url";
+
+    static boolean isViewer(String url) {
+        return url != null && url.startsWith("https://novelpia.com/viewer/");
+    }
+
+    void rememberViewer(String url) {
+        if (isViewer(url)) getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_LAST, url).apply();
+    }
+
+    void askResume() {
+        final String last = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LAST, null);
+        if (last == null) return;
+        new android.app.AlertDialog.Builder(this)
+            .setMessage("마지막으로 본 회차로 이동할까요?")
+            .setPositiveButton("이어 보기", new android.content.DialogInterface.OnClickListener() {
+                @Override public void onClick(android.content.DialogInterface d, int w) { web.loadUrl(last); }
+            })
+            .setNegativeButton("취소", null)
+            .show();
+    }
+
+    /** 노벨피아 링크로 앱이 열렸을 때 그 주소 */
+    static String linkFrom(Intent i) {
+        if (i == null || !Intent.ACTION_VIEW.equals(i.getAction()) || i.getData() == null) return null;
+        String u = i.getData().toString();
+        return u.startsWith("http://") ? "https://" + u.substring(7) : u;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String link = linkFrom(intent);
+        if (link != null) web.loadUrl(link);
+    }
+
+    /** 사이트·뷰어 다크 모드(노벨피아 쿠키 DARKMODE_S / DARKMODE)면 바탕을 검게 해 흰 화면 번쩍임을 막는다. */
+    void applyDarkBackground() {
+        String c = CookieManager.getInstance().getCookie("https://novelpia.com");
+        String url = web.getUrl();
+        boolean viewer = url != null && url.contains("/viewer");
+        boolean dark = cookieOn(c, viewer ? "DARKMODE" : "DARKMODE_S");
+        web.setBackgroundColor(dark ? 0xFF000000 : 0xFFFFFFFF);
+        getWindow().getDecorView().setBackgroundColor(dark ? 0xFF000000 : 0xFFFFFFFF);
+    }
+
+    static boolean cookieOn(String cookies, String name) {
+        if (cookies == null) return false;
+        for (String part : cookies.split(";")) {
+            String[] kv = part.trim().split("=", 2);
+            if (kv.length == 2 && kv[0].equals(name)) {
+                String v = kv[1].trim().toLowerCase();
+                return !(v.isEmpty() || v.equals("0") || v.equals("false") || v.equals("n") || v.equals("off"));
+            }
+        }
+        return false;
+    }
+
+    /** 뷰어에서 볼륨 키로 페이지 넘기기(원래 앱과 같음: 아래=다음, 위=이전). 댓글 화면에서는 원래 볼륨. */
+    @Override
+    public boolean onKeyDown(int keyCode, android.view.KeyEvent event) {
+        String url = web.getUrl();
+        boolean inViewer = url != null && url.contains("/viewer/") && !url.contains("#comments");
+        if (inViewer && keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) {
+            web.evaluateJavascript("if(window.page_next)page_next();", null);
+            return true;
+        }
+        if (inViewer && keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP) {
+            web.evaluateJavascript("if(window.page_back)page_back();", null);
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    // ── 파일 올리기(댓글 이미지·프로필 사진 등) ──
+    static final int REQ_FILE = 1001;
+    android.webkit.ValueCallback<Uri[]> fileCallback;
+
+    class Chrome extends android.webkit.WebChromeClient {
+        @Override
+        public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams params) {
+            if (fileCallback != null) fileCallback.onReceiveValue(null);
+            fileCallback = cb;
+            try {
+                startActivityForResult(params.createIntent(), REQ_FILE);
+            } catch (Exception e) {
+                fileCallback = null;
+                return false;
+            }
+            return true;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int result, Intent data) {
+        super.onActivityResult(req, result, data);
+        if (req == REQ_FILE && fileCallback != null) {
+            fileCallback.onReceiveValue(android.webkit.WebChromeClient.FileChooserParams.parseResult(result, data));
+            fileCallback = null;
+        }
+    }
+
+    // ── 내려받기(이미지 저장 등) → 휴대폰 '다운로드' 폴더 ──
+    class Downloads implements android.webkit.DownloadListener {
+        @Override
+        public void onDownloadStart(String url, String ua, String disposition, String mime, long length) {
+            if (!url.startsWith("http")) {
+                Toast.makeText(MainActivity.this, "이 파일은 내려받을 수 없어요", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            try {
+                String name = android.webkit.URLUtil.guessFileName(url, disposition, mime);
+                android.app.DownloadManager.Request r = new android.app.DownloadManager.Request(Uri.parse(url));
+                r.addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url));
+                r.addRequestHeader("User-Agent", ua);
+                r.setMimeType(mime);
+                r.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                r.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, name);
+                ((android.app.DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(r);
+                Toast.makeText(MainActivity.this, "다운로드 폴더에 저장해요: " + name, Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Toast.makeText(MainActivity.this, "내려받기에 실패했어요", Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 
     static boolean has(String url, String[] list) {
@@ -174,8 +313,17 @@ public class MainActivity extends Activity {
                 i.setSelector(null);
                 startActivity(i);
             } catch (Exception e) {
+                // 앱이 없으면: 사이트가 준 대체 주소 → 없으면 플레이 스토어의 그 앱
                 String fb = i == null ? null : i.getStringExtra("browser_fallback_url");
-                if (fb != null) v.loadUrl(fb);
+                if (fb != null) {
+                    v.loadUrl(fb);
+                } else if (i != null && i.getPackage() != null) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + i.getPackage())));
+                    } catch (Exception ignored) {
+                        Toast.makeText(MainActivity.this, "링크를 열 수 있는 앱이 없어요", Toast.LENGTH_SHORT).show();
+                    }
+                }
             }
             return true;
         }
@@ -192,6 +340,8 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView v, String url) {
+            rememberViewer(url);
+            applyDarkBackground();
             v.evaluateJavascript(cleanJs, null);
             CookieManager.getInstance().flush();
         }

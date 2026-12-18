@@ -10,6 +10,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 카카오톡·브라우저 등에서 누른 노벨피아 링크를 이 앱으로 열 수 있게 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="novelpia.com" />
+                <data android:scheme="http" android:host="novelpia.com" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>
