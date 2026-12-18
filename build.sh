@@ -21,7 +21,7 @@ javac -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath "$JAR" -d build
 # local-res/ (저장소에 없음)가 있으면 그 아이콘을 쓴다. 없으면 안드로이드 기본 아이콘.
 MANIFEST=AndroidManifest.xml
 RES_ARGS=()
-if [ -f local-res/mipmap-xxxhdpi/ic_launcher.png ]; then
+if [ "${NO_LOCAL_RES:-0}" != "1" ] && [ -f local-res/mipmap-xxxhdpi/ic_launcher.png ]; then
   "$BT/aapt2" compile --dir local-res -o build/res.zip
   sed 's#@android:drawable/sym_def_app_icon#@mipmap/ic_launcher#' AndroidManifest.xml > build/AndroidManifest.xml
   MANIFEST=build/AndroidManifest.xml
