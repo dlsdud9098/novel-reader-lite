@@ -27,7 +27,7 @@ if [ "${NO_LOCAL_RES:-0}" != "1" ] && [ -f local-res/mipmap-xxxhdpi/ic_launcher.
   MANIFEST=build/AndroidManifest.xml
   RES_ARGS=(-R build/res.zip --auto-add-overlay)
 fi
-"$BT/aapt2" link -o build/unsigned.apk -I "$JAR" --manifest "$MANIFEST" -A assets "${RES_ARGS[@]}" $DEBUG_FLAG \
+"$BT/aapt2" link -o build/unsigned.apk -I "$JAR" --manifest "$MANIFEST" -A assets ${RES_ARGS[@]+"${RES_ARGS[@]}"} $DEBUG_FLAG \
   --min-sdk-version 30 --target-sdk-version 34 --version-code 1 --version-name 0.1.0
 (cd build/dex && zip -q -j ../unsigned.apk classes.dex)
 "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
