@@ -72,8 +72,8 @@
     document.querySelectorAll('img[src*="/upload/banner/"],img[data-src*="/upload/banner/"]').forEach(function (img) {
       hide(img.closest('.swiper-container,.swiper,[class*=banner],[class*=bnr]') || img.parentElement);
     });
-    // 원본 PNG 표지는 WebP판 주소로 바꿔 받는다(캐시도 된다)
-    document.querySelectorAll('img[src$="_ori.file"],img[data-src$="_ori.file"]').forEach(function (img) {
+    // 원본 PNG 표지는 WebP판 주소로 바꿔 받는다(캐시도 된다). 표지만: 소설 속 삽화는 WebP판이 없다(403)
+    document.querySelectorAll('img[src*="/imagebox/cover/"][src$="_ori.file"],img[data-src*="/imagebox/cover/"][data-src$="_ori.file"]').forEach(function (img) {
       ['src', 'data-src'].forEach(function (a) {
         var v = img.getAttribute(a);
         if (v && /_ori\.file$/.test(v)) img.setAttribute(a, v.replace(/_ori\.file$/, '_ori.wimg'));

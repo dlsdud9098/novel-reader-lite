@@ -267,8 +267,9 @@ public class MainActivity extends Activity {
             if (r.isForMainFrame()) return null;
             Uri u = r.getUrl();
             String url = u.toString();
-            // 원본 PNG 표지(_ori.file, 약 450KB) 대신 같은 표지의 WebP판(_ori.wimg, 약 20KB)
-            if ("images.novelpia.com".equals(u.getHost()) && url.endsWith("_ori.file")) {
+            // 원본 PNG 표지(_ori.file, 약 450KB) 대신 같은 표지의 WebP판(_ori.wimg, 약 20KB).
+            // 표지만: 소설 속 삽화(/imagebox/xx/)는 WebP판이 없다
+            if ("images.novelpia.com".equals(u.getHost()) && url.contains("/imagebox/cover/") && url.endsWith("_ori.file")) {
                 WebResourceResponse w = fetchWebp(url.substring(0, url.length() - 5) + ".wimg");
                 if (w != null) return w;
             }
