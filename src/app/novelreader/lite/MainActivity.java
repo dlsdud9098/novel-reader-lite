@@ -341,6 +341,10 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView v, String url) {
+            if (clearHistoryOnLoad) {
+                clearHistoryOnLoad = false;
+                v.clearHistory();
+            }
             rememberViewer(url);
             applyDarkBackground();
             v.evaluateJavascript(cleanJs, null);
@@ -348,10 +352,48 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** 앞 화면 없이 연 페이지(이어 보기·링크)에서 뒤로 가면, 위 단계 화면을 열고 기록을 비운다. */
+    boolean clearHistoryOnLoad = false;
+
+    void openAsRoot(String url) {
+        clearHistoryOnLoad = true;
+        web.loadUrl(url);
+    }
+
+    /** 뒤로가기: 앞 화면 → (없으면) 회차는 작품 화면, 그 밖은 플러스 → 플러스에서만 앱 종료 */
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        if (web.canGoBack()) {
+            web.goBack();
+            return;
+        }
+        String url = web.getUrl();
+        if (isViewer(url)) {
+            web.evaluateJavascript(
+                "(function(){try{return String((typeof novelData!=='undefined'&&novelData.content_data&&novelData.content_data.novel_no)"
+                + "||(document.getElementById('novel_no')||{}).value||'')}catch(e){return ''}})()",
+                new android.webkit.ValueCallback<String>() {
+                    @Override public void onReceiveValue(String v) {
+                        String no = v == null ? "" : v.replace("\"", "");
+                        openAsRoot(no.matches("\\d+") ? "https://novelpia.com/novel/" + no : HOME);
+                    }
+                });
+            return;
+        }
+        if (url != null && !url.startsWith(HOME)) {
+            openAsRoot(HOME);
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            web.stopLoading();
+            web.destroy();
+        }
+        super.onDestroy();
     }
 
     @Override
